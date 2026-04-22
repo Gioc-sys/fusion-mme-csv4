@@ -1,0 +1,67 @@
+name: Build FusionMMECSV EXE
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Setup Python 3.10
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.10.11'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+        pip install pyinstaller
+        pip install pywin32
+    
+    - name: Verify PyInstaller
+      run: |
+        python -m PyInstaller --version
+    
+    - name: Build EXE with custom options
+      run: |
+        python -m PyInstaller FusionMMECSV.spec --clean --noconfirm --log-level WARN
+    
+    - name: Verify EXE
+      run: |
+        if (Test-Path "dist/FusionMMECSV.exe") {
+          Write-Host "SUCCESS"
+          Get-Item "dist/FusionMMECSV.exe" | Format-List
+          
+          # Vérifier la signature
+          Get-AuthenticodeSignature "dist/FusionMMECSV.exe" | Format-List
+        } else {
+          Write-Host "ERROR"
+          exit 1
+        }
+      shell: pwsh
+    
+    - name: Create distributable package
+      run: |
+        Compress-Archive -Path "dist/FusionMMECSV.exe" -DestinationPath "FusionMMECSV-Portable.zip"
+      shell: pwsh
+    
+    - name: Upload EXE
+      uses: actions/upload-artifact@v4
+      with:
+        name: FusionMMECSV-Windows
+        path: dist/FusionMMECSV.exe
+        retention-days: 90
+    
+    - name: Upload Portable ZIP
+      uses: actions/upload-artifact@v4
+      with:
+        name: FusionMMECSV-Portable
+        path: FusionMMECSV-Portable.zip
+        retention-days: 90
